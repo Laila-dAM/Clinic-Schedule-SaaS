@@ -37,6 +37,7 @@ async function main() {
     "users.create",
     "users.update",
     "users.delete",
+    "dashboard.read",
   ];
 
   for (const name of permissions) {
@@ -66,6 +67,7 @@ async function main() {
       "appointments.delete",
 
       "users.read",
+      "dashboard.read",
     ],
 
     professional: [
@@ -148,3 +150,4 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
+
