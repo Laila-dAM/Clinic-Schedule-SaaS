@@ -9,13 +9,16 @@ const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
     patient: {
       findFirst: vi.fn(),
+      count: vi.fn(),
     },
     user: {
       findFirst: vi.fn(),
+      count: vi.fn(),
       findUnique: vi.fn(),
     },
     appointment: {
       findFirst: vi.fn(),
+      count: vi.fn(),
       create: vi.fn(),
       findMany: vi.fn(),
       update: vi.fn(),
@@ -63,6 +66,7 @@ const testPermissions = [
   { name: "appointments.read" },
   { name: "appointments.update" },
   { name: "appointments.delete" },
+  { name: "dashboard.read" },
 ];
 
 function createToken() {
@@ -712,6 +716,55 @@ describe("API", () => {
           },
         }),
       );
+    });
+  });
+
+  describe("Dashboard", () => {
+    it("deve retornar 401 sem autenticacao", async () => {
+      const response = await request(app).get("/dashboard");
+      expect(response.status).toBe(401);
+    });
+
+    it("deve retornar 403 sem permissao dashboard.read", async () => {
+      prismaMock.user.findFirst.mockResolvedValueOnce({
+        ...testUser,
+        roleRef: { permissions: [] },
+      } as never);
+
+      const response = await request(app)
+        .get("/dashboard")
+        .set("Authorization", `Bearer ${createToken()}`);
+
+      expect(response.status).toBe(403);
+    });
+
+    it("deve retornar os indicadores da clinica autenticada", async () => {
+      prismaMock.patient.count.mockResolvedValue(10 as never);
+      prismaMock.appointment.count.mockResolvedValue(25 as never);
+      prismaMock.user.count.mockResolvedValue(5 as never);
+
+      const response = await request(app)
+        .get("/dashboard")
+        .set("Authorization", `Bearer ${createToken()}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        dashboard: {
+          patients: 10,
+          appointments: 25,
+          users: 5,
+        },
+      });
+
+      expect(prismaMock.patient.count).toHaveBeenCalledWith({
+        where: { clinicId: testUser.clinicId },
+      });
+      expect(prismaMock.appointment.count).toHaveBeenCalledWith({
+        where: { clinicId: testUser.clinicId },
+      });
+      expect(prismaMock.user.count).toHaveBeenCalledWith({
+        where: { clinicId: testUser.clinicId },
+      });
     });
   });
 });
